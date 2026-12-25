@@ -1,0 +1,50 @@
+<!doctype html><html lang="sr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10151d"><title>GRANICA</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1219;--p:#171f2b;--p2:#202b39;--line:#2c3949;--muted:#9aabba;--t:#edf3f8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui}main{max-width:700px;margin:auto;padding:20px 15px 40px}header,.row,.top{display:flex;justify-content:space-between;align-items:center;gap:10px}h1{letter-spacing:3px;margin:0;font-size:30px}h2{font-size:17px;margin:22px 0 10px}.sub,.status,small,footer{color:var(--muted)}.sub,.status{font-size:13px}.clock{text-align:right;font-size:12px}button,a{border:1px solid var(--line);border-radius:12px;background:var(--p2);color:var(--t);padding:13px;text-decoration:none;font-weight:650;display:inline-flex;justify-content:center;align-items:center;min-height:45px}button{cursor:pointer}.primary{background:#183b5a;border-color:#28577c}.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}.choice button{min-height:72px;display:block}.card,details{background:var(--p);border:1px solid var(--line);border-radius:15px;padding:14px;margin:10px 0}.tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:4px 8px;border-radius:20px}.actions{margin-top:12px}.actions a{width:100%}.hidden{display:none!important}details{margin-top:14px}summary{font-weight:700;cursor:pointer}.note{background:#2a2518;border:1px solid #65512a;color:#f2dfb4;padding:12px;border-radius:12px;font-size:13px;line-height:1.45}.row{margin:13px 0}.row input{width:88px;background:var(--p2);border:1px solid var(--line);color:var(--t);border-radius:8px;padding:9px;font-size:16px}footer{font-size:12px;line-height:1.5;margin-top:20px}@media(max-width:380px){.choice{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><div><h1>GRANICA</h1><div class="sub">Srbija – Mađarska – Austrija</div></div><div class="clock"><div id="date"></div><b id="clock"></b><div>lokalno vreme</div></div></header>
+<section id="home"><h2>Izaberi smer putovanja</h2><div class="choice"><button class="primary" onclick="selectDirection('out')">ODLAZAK<br><small>Beograd → Beč</small></button><button class="primary" onclick="selectDirection('back')">POVRATAK<br><small>Beč → Beograd</small></button></div></section>
+<section id="dashboard" class="hidden"><div class="row"><div><b id="directionTitle"></b><div class="sub">Glavni granični prelazi</div></div><button onclick="goHome()">Promeni smer</button></div>
+<div class="note">PROTOTIP – još nema direktne veze sa Google Routes API-jem. Polazište se uz dozvolu preuzima sa GPS-a telefona. „Navigiraj“ otvara Google Maps; tamo proveravaš stvarno vreme i kilometražu.</div>
+<div class="row"><span class="status" id="locationStatus">Čekam dozvolu za lokaciju…</span><button onclick="getLocation()">OSVEŽI LOKACIJU</button></div>
+<div class="row"><div><b>Vreme pauza</b><div class="sub">Podrazumevano 40 minuta; promeni pre ture.</div></div><label><input id="pause" type="number" min="0" max="300" step="5" value="40"> min</label></div>
+<div class="row"><button class="primary" onclick="refreshAll()">OSVEŽI SVE</button><span class="status" id="refreshStatus">Još nema provere</span></div>
+<div id="mainRoutes"></div><details><summary>ALTERNATIVNI PRELAZI (6)</summary><div id="altRoutes"></div></details>
+<h2>Kamere graničnih prelaza</h2><div class="card"><b>Horgoš 1 • Kelebija • Đala</b><p class="status">Otvori dostupne MUP kamere. Prenos se pokreće na zahtev i može biti privremeno nedostupan.</p><a style="width:100%" href="https://dozvola.rs/alati/kamere-granicni-prelazi" target="_blank" rel="noopener">OTVORI KAMERE</a></div>
+<div class="card"><b>BorderWatcher</b><p class="status">Dodatna provera prijava i čekanja na granici.</p><a style="width:100%" href="https://play.google.com/store/apps/details?id=com.tools.szt.borderwatcher" target="_blank" rel="noopener">OTVORI BORDERWATCHER</a></div>
+<footer>Automatsko osvežavanje na 5 minuta biće uključeno tek kada povežemo pouzdan izvor. U ovoj verziji „Osveži sve“ beleži vreme klika, ali ne preuzima saobraćajne podatke.</footer></section></main>
+<script>
+const cs=[['Horgoš 1','Röszke','Horgoš',1],['Horgoš 2','Röszke 2','Horgoš 2',1],['Bački Vinogradi','Ásotthalom','Bački Vinogradi',1],['Kelebija','Tompa','Kelebija',0],['Đala','Tiszasziget','Đala',0],['Bački Breg','Hercegszántó','Bački Breg',0],['Rabe','Kübekháza','Rabe',0],['Bajmok','Bácsalmás','Bajmok',0],['Rastina','Bácsszentgyörgy','Rastina',0]];let dir='out', currentOrigin=null;
+function getLocation(){
+ const el=document.getElementById('locationStatus');
+ if(!navigator.geolocation){el.textContent='GPS nije podržan u ovom pregledaču.';return}
+ el.textContent='Preuzimam trenutnu lokaciju…';
+ navigator.geolocation.getCurrentPosition(pos=>{
+   currentOrigin=pos.coords.latitude+','+pos.coords.longitude;
+   el.textContent='Polazište: trenutna GPS lokacija telefona • preciznost oko '+Math.round(pos.coords.accuracy)+' m';
+ },err=>{
+   el.textContent=err.code===1?'Dozvola za lokaciju nije odobrena. Dozvoli lokaciju u podešavanjima Chrome-a.':'Lokacija trenutno nije dostupna. Pokušaj ponovo.';
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+}
+function url(c){
+ if(!currentOrigin) return null;
+ const d=dir==='out'?'Vienna, Austria':'Belgrade, Serbia';
+ const w=(c[0]==='Horgoš 1')?'46.17603,19.97917':(dir==='out'?c[1]:c[2]);
+ return 'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(currentOrigin)+'&destination='+encodeURIComponent(d)+'&waypoints='+encodeURIComponent(w)+'&travelmode=driving';
+}
+function openMaps(index){
+ const c=cs[index];
+ if(!currentOrigin){
+   document.getElementById('locationStatus').textContent='Nema GPS lokacije. Dozvoli lokaciju u Chrome-u i pritisni „Osveži lokaciju“.';
+   alert('Navigacija nije pokrenuta jer GPS lokacija nije dostupna. Dozvoli lokaciju u Chrome-u, pa pokušaj ponovo.');
+   return;
+ }
+ window.open(url(c),'_blank','noopener');
+}
+function card(c){return `<div class="card"><div class="top"><b>${c[0]}</b><span class="tag">${c[3]?'Glavni':'Alternativni'}</span></div><div class="status">Tačka prelaska: ${dir==='out'?c[1]:c[2]}</div><div class="actions"><button class="primary" style="width:100%" onclick="openMaps(${cs.indexOf(c)})">NAVIGIRAJ</button></div></div>`}
+function selectDirection(d){dir=d;home.classList.add('hidden');dashboard.classList.remove('hidden');directionTitle.textContent=d==='out'?'ODLAZAK • Trenutna lokacija → Beč':'POVRATAK • Trenutna lokacija → Beograd';mainRoutes.innerHTML=cs.filter(c=>c[3]).map(card).join('');altRoutes.innerHTML=cs.filter(c=>!c[3]).map(card).join('');getLocation()}
+function goHome(){dashboard.classList.add('hidden');home.classList.remove('hidden')}
+function refreshAll(){refreshStatus.textContent='Kliknuto: '+new Date().toLocaleTimeString('sr-RS')+' • demo, bez live podataka'}
+function tick(){let d=new Date();date.textContent=d.toLocaleDateString('sr-RS');clock.textContent=d.toLocaleTimeString('sr-RS')}
+tick();setInterval(tick,1000);
+</script></body></html>
